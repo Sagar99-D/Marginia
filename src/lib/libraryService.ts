@@ -1,6 +1,5 @@
 import {
   collection,
-  collectionGroup,
   doc,
   getDoc,
   getDocs,
@@ -92,15 +91,14 @@ export async function fetchBookHighlights(uid: string, bookId: string): Promise<
   }
 }
 
-export async function fetchAllUserHighlights(uid: string): Promise<Highlight[]> {
+export async function fetchAllUserHighlights(uid: string, books: Book[]): Promise<Highlight[]> {
+  const booksWithHighlights = books.filter((b) => b.highlightCount > 0);
+  if (booksWithHighlights.length === 0) return [];
   try {
-    const q = query(collectionGroup(db, 'highlights'), where('ownerId', '==', uid), limit(200));
-    const snap = await getDocs(q);
-    const items = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<Highlight, 'id'>),
-    }));
-    return sortByTimestampDesc(items);
+    const groups = await Promise.all(
+      booksWithHighlights.map((b) => fetchBookHighlights(uid, b.id)),
+    );
+    return sortByTimestampDesc(groups.flat());
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'highlights');
   }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { Bookmark, Plus, Search, X } from 'lucide-react';
 import { BookCover } from './components/BookCover';
 import { BookFormModal } from './components/BookFormModal';
@@ -8,7 +8,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { HighlightsVault } from './components/HighlightsVault';
 import { LandingView } from './components/LandingView';
 import { RecallView } from './components/RecallView';
-import { auth, googleProvider } from './lib/firebase';
+import { auth, getAuthErrorMessage, signInWithGoogle } from './lib/firebase';
 import {
   createBook,
   createHighlight,
@@ -42,6 +42,7 @@ function MarginiaApp() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authShowNewTabHint, setAuthShowNewTabHint] = useState(false);
 
   const [books, setBooks] = useState<Book[]>([]);
   const [allHighlights, setAllHighlights] = useState<Highlight[]>([]);
@@ -69,11 +70,11 @@ function MarginiaApp() {
     setLoadingLibrary(true);
     setBannerError(null);
     try {
-      const [userProf, userBooks, highlightsList] = await Promise.all([
+      const [userProf, userBooks] = await Promise.all([
         ensureUserProfile(uid, displayName),
         fetchUserBooks(uid),
-        fetchAllUserHighlights(uid),
       ]);
+      const highlightsList = await fetchAllUserHighlights(uid, userBooks);
       setProfile(userProf);
       setBooks(userBooks);
       setAllHighlights(highlightsList);
@@ -146,12 +147,14 @@ function MarginiaApp() {
   const handleSignIn = async () => {
     setSigningIn(true);
     setAuthError(null);
+    setAuthShowNewTabHint(false);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in was interrupted.';
-      if (!msg.toLowerCase().includes('popup-closed-by-user')) {
-        setAuthError(msg);
+      const formatted = getAuthErrorMessage(err);
+      if (formatted) {
+        setAuthError(formatted.message);
+        setAuthShowNewTabHint(formatted.showNewTabHint);
       }
     } finally {
       setSigningIn(false);
@@ -329,7 +332,14 @@ function MarginiaApp() {
   }
 
   if (!user) {
-    return <LandingView onSignIn={() => void handleSignIn()} signingIn={signingIn} authError={authError} />;
+    return (
+      <LandingView
+        onSignIn={() => void handleSignIn()}
+        signingIn={signingIn}
+        authError={authError}
+        showNewTabHint={authShowNewTabHint}
+      />
+    );
   }
 
   const navItems: Array<{ id: AppView; label: string }> = [

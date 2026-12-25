@@ -5,9 +5,10 @@ interface LandingViewProps {
   onSignIn: () => void;
   signingIn: boolean;
   authError: string | null;
+  showNewTabHint?: boolean;
 }
 
-export function LandingView({ onSignIn, signingIn, authError }: LandingViewProps) {
+export function LandingView({ onSignIn, signingIn, authError, showNewTabHint = false }: LandingViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   return (
@@ -72,9 +73,22 @@ export function LandingView({ onSignIn, signingIn, authError }: LandingViewProps
             </div>
 
             {authError && (
-              <p role="alert" className="mt-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-4 py-2.5">
-                {authError}
-              </p>
+              <div
+                role="alert"
+                className="mt-4 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-4 py-3 space-y-2"
+              >
+                <p className="leading-relaxed">{authError}</p>
+                {showNewTabHint && (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-xs font-semibold text-[#1e3a5f] hover:underline"
+                  >
+                    Open app in a new tab
+                  </a>
+                )}
+              </div>
             )}
           </div>
 
