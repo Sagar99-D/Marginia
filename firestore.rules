@@ -1,0 +1,289 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && uid == request.auth.uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBookKeyList(listVal) {
+      return listVal is list
+        && listVal.size() <= 12
+        && (listVal.size() == 0 || isValidString(listVal[0], 1, 320));
+    }
+
+    function isValidCoverKey(val) {
+      return val in ['systems', 'habits', 'craft', 'ideas', 'slate', 'forest', 'indigo', 'stone'];
+    }
+
+    function isValidHighlightColor(val) {
+      return val in ['amber', 'mint', 'sky', 'rose'];
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'seededSampleBooks', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'seededSampleBooks', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 0, 120)
+        && data.seededSampleBooks is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'author',
+          'topic',
+          'yearRead',
+          'summary',
+          'keyPoints',
+          'coverKey',
+          'isFavorite',
+          'highlightCount',
+          'lastReviewedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'author',
+          'topic',
+          'yearRead',
+          'summary',
+          'keyPoints',
+          'coverKey',
+          'isFavorite',
+          'highlightCount',
+          'lastReviewedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 180)
+        && isValidString(data.author, 1, 120)
+        && isValidString(data.topic, 1, 60)
+        && data.yearRead is int
+        && data.yearRead >= 1900
+        && data.yearRead <= 2100
+        && isValidString(data.summary, 1, 20000)
+        && isValidBookKeyList(data.keyPoints)
+        && isValidCoverKey(data.coverKey)
+        && data.isFavorite is bool
+        && data.highlightCount is int
+        && data.highlightCount >= 0
+        && data.highlightCount <= 500
+        && data.lastReviewedAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHighlight(data, bookId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'bookId',
+          'quote',
+          'startOffset',
+          'endOffset',
+          'color',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'bookId',
+          'quote',
+          'startOffset',
+          'endOffset',
+          'color',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.bookId)
+        && data.bookId == bookId
+        && isValidString(data.quote, 1, 1200)
+        && data.startOffset is int
+        && data.endOffset is int
+        && data.startOffset >= 0
+        && data.endOffset > data.startOffset
+        && data.endOffset <= 20000
+        && isValidHighlightColor(data.color)
+        && isValidString(data.note, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- Master Gate Helper ----------
+    function isParentBookOwner(bookId) {
+      return exists(/databases/$(database)/documents/books/$(bookId))
+        && get(/databases/$(database)/documents/books/$(bookId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---------- /users/{userId} ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerUid(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['seededSampleBooks', 'updatedAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    // ---------- /books/{bookId} ----------
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().highlightCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastReviewedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: edit book details, summary, or key points
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'author',
+            'topic',
+            'yearRead',
+            'summary',
+            'keyPoints',
+            'coverKey',
+            'updatedAt'
+          ])
+          // Action: toggle favorite pin
+          || incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+          // Action: mark summary as reviewed today
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastReviewedAt', 'updatedAt'])
+            && incoming().lastReviewedAt == request.time
+          )
+          // Action: sync highlight count when adding or deleting a highlight
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['highlightCount', 'updatedAt'])
+            && (
+              incoming().highlightCount == existing().highlightCount + 1
+              || incoming().highlightCount == existing().highlightCount - 1
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(bookId)
+        && existing().ownerId == request.auth.uid;
+
+      // ---------- /books/{bookId}/highlights/{highlightId} ----------
+      match /highlights/{highlightId} {
+        allow get: if isValidId(bookId)
+          && isValidId(highlightId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentBookOwner(bookId);
+
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(bookId)
+          && isValidId(highlightId)
+          && isValidHighlight(incoming(), bookId)
+          && isParentBookOwner(bookId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(bookId)
+          && isValidId(highlightId)
+          && isValidHighlight(incoming(), bookId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().bookId == existing().bookId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isParentBookOwner(bookId)
+          && (
+            // Action: update highlight color or recall note
+            incoming().diff(existing()).affectedKeys().hasOnly(['color', 'note', 'updatedAt'])
+          );
+
+        allow delete: if isVerified()
+          && isValidId(bookId)
+          && isValidId(highlightId)
+          && existing().ownerId == request.auth.uid
+          && isParentBookOwner(bookId);
+      }
+    }
+
+    // ---------- CollectionGroup list query for user's Highlights Vault ----------
+    match /{path=**}/highlights/{highlightId} {
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+  }
+}

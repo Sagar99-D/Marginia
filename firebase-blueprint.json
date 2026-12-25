@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Stores minimal non-PII preferences and onboarding state for a signed-in reader.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the reader library header.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "seededSampleBooks": {
+          "type": "boolean",
+          "description": "Whether the starter example books have been loaded once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "seededSampleBooks", "createdAt", "updatedAt"]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "A book record containing the user's summary, key takeaways, topic, and review metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this book summary.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the book.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "author": {
+          "type": "string",
+          "description": "Author name of the book.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "topic": {
+          "type": "string",
+          "description": "Primary topic or category for filtering and recall.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "yearRead": {
+          "type": "number",
+          "description": "Year the reader finished reading the book (1900 to 2100)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Full plain-text book summary broken into paragraphs.",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "keyPoints": {
+          "type": "array",
+          "description": "Up to 12 concise key takeaways for rapid recall."
+        },
+        "coverKey": {
+          "type": "string",
+          "description": "Identifier mapping to a local editorial artwork or clothbound monograph color.",
+          "enum": ["systems", "habits", "craft", "ideas", "slate", "forest", "indigo", "stone"]
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the reader pinned this book for quick recall."
+        },
+        "highlightCount": {
+          "type": "number",
+          "description": "Count of saved highlights under this book (0 to 500)."
+        },
+        "lastReviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reader last reviewed this book summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the book was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the book was last edited."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "author",
+        "topic",
+        "yearRead",
+        "summary",
+        "keyPoints",
+        "coverKey",
+        "isFavorite",
+        "highlightCount",
+        "lastReviewedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Highlight": {
+      "title": "Highlight",
+      "description": "A text passage highlighted inside a book summary with an optional recall note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the reader who created this highlight.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Parent book document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quote": {
+          "type": "string",
+          "description": "Exact highlighted excerpt from the summary.",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "startOffset": {
+          "type": "number",
+          "description": "Zero-based character start offset inside the summary."
+        },
+        "endOffset": {
+          "type": "number",
+          "description": "Zero-based character end offset inside the summary."
+        },
+        "color": {
+          "type": "string",
+          "description": "Ink highlighter color tint.",
+          "enum": ["amber", "mint", "sky", "rose"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional personal recall note for this highlighted excerpt.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the highlight was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the highlight was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookId",
+        "quote",
+        "startOffset",
+        "endOffset",
+        "color",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private reader profile and one-time sample seeding state."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "User-owned book summaries, key points, topics, and metadata."
+    },
+    "/books/{bookId}/highlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/Highlight" },
+      "description": "Highlighted summary passages and personal notes scoped to a parent book."
+    }
+  }
+}

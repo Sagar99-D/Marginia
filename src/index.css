@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-paper: #f8f9fa;
+  --color-sheet: #ffffff;
+  --color-ink: #16181d;
+  --color-ink-muted: #525965;
+  --color-ink-subtle: #6e7684;
+  --color-hairline: #e4e7ec;
+  --color-accent: #1e3a5f;
+  --color-accent-hover: #152b47;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+  }
+}
+
+.summary-prose {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.82;
+  color: #1f2329;
+  font-optical-sizing: auto;
+}
+
+.summary-prose ::selection {
+  background-color: rgba(253, 230, 138, 0.72);
+  color: #16181d;
+}
+
+.mark-amber {
+  background-color: rgba(253, 230, 138, 0.65);
+  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.16);
+}
+.mark-amber:hover,
+.mark-amber-active {
+  background-color: rgba(252, 211, 77, 0.85);
+}
+
+.mark-mint {
+  background-color: rgba(187, 247, 208, 0.72);
+  box-shadow: 0 0 0 1px rgba(22, 163, 74, 0.16);
+}
+.mark-mint:hover,
+.mark-mint-active {
+  background-color: rgba(134, 239, 172, 0.88);
+}
+
+.mark-sky {
+  background-color: rgba(186, 230, 253, 0.74);
+  box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.16);
+}
+.mark-sky:hover,
+.mark-sky-active {
+  background-color: rgba(125, 211, 252, 0.9);
+}
+
+.mark-rose {
+  background-color: rgba(254, 205, 211, 0.74);
+  box-shadow: 0 0 0 1px rgba(225, 29, 72, 0.15);
+}
+.mark-rose:hover,
+.mark-rose-active {
+  background-color: rgba(253, 164, 175, 0.88);
+}
+
+@keyframes pulse-highlight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(30, 58, 95, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(30, 58, 95, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(30, 58, 95, 0);
+  }
+}
+
+.highlight-flash {
+  animation: pulse-highlight 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .highlight-flash {
+    animation: none;
+  }
+}
